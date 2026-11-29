@@ -2,7 +2,7 @@
 
 Answers customer questions about a product from that product's own page. Llama 3, served locally by Ollama, first screens each question against five rejection rules, then answers the approved ones using only the scraped page as context.
 
-I built this as a Summer Intern at Reliance Retail (JioMart), May to July 2024. In that work the system improved answer accuracy by 40%, with the LLM's answers measured against human-written answers.
+I built this at Reliance Retail (JioMart) during my May - Aug 2024 internship; the project ran from May to July 2024. In that work the system improved answer accuracy by 40%, with the LLM's answers measured against human-written answers.
 
 ## How it works
 
@@ -65,6 +65,7 @@ In the internship, answer accuracy improved by 40%, with the LLM's answers measu
 
 ### Limits
 
+- **The screening decision is parsed from free text.** A reply without "Rejection Reason:", or whose reason contains "None", counts as approved; any other reason text (even "N/A") rejects the question, and an error while checking also rejects it. Asking Llama 3 for JSON would make the decision explicit.
 - **Retrieval** is the live product page, not a vector index. That suits single-product questions and would need chunking and an index for long documents.
 - **The scraper's selectors** match JioMart product-page markup as of 2024. Other sites need new selectors.
 - **Configuration** is hard-coded at the top of the script; there is no command-line interface or `.env` loading.
