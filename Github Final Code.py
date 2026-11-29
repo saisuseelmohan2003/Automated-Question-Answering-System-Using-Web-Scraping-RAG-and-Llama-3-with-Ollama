@@ -77,25 +77,10 @@ categories = [
 
 # Ensure categories are evenly distributed
 def categorize_questions(num_urls):
-    category_counts = {category: 0 for category in categories}
-    category_limit = max(1, num_urls // len(categories))
-    
-    categorized_questions = []
-    
-    for _ in range(num_urls):
-        while True:
-            category = random.choice(categories)
-            if category_counts[category] < category_limit:
-                category_counts[category] += 1
-                categorized_questions.append(category)
-                break
-                
-    # Adjust for any remaining categories if num_urls is not perfectly divisible
-    remaining_categories = num_urls - len(categorized_questions)
-    if remaining_categories > 0:
-        additional_categories = random.choices(categories, k=remaining_categories)
-        categorized_questions.extend(additional_categories)
-    
+    # Deal the categories round-robin, then shuffle: every URL gets one category,
+    # counts differ by at most 1, and it never loops (any number of URLs).
+    categorized_questions = [categories[i % len(categories)] for i in range(num_urls)]
+    random.shuffle(categorized_questions)
     return categorized_questions
 
 # Read the Excel file
@@ -126,7 +111,7 @@ MYSQL_HOST = ''
 MYSQL_USER = ''
 MYSQL_PASSWORD = ''
 MYSQL_DB = ''
-MYSQL_PORT = 
+MYSQL_PORT = 3306  # default MySQL port; change it if yours differs
 
 # Insert data into MySQL
 def insert_into_mysql():
