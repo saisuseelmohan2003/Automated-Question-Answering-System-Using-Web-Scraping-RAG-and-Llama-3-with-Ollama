@@ -1,71 +1,80 @@
-# Automated Question Answering System Using Web Scraping, RAG, and Llama 3 with Ollama 🤖📚
+# Product Q&A with web scraping, RAG and Llama 3
 
-## Overview 🚀
+Answers customer questions about a product from that product's own page. Llama 3, served locally by Ollama, first screens each question against five rejection rules, then answers the approved ones using only the scraped page as context.
 
-This project is an **Automated Question Answering System** that uses web scraping, retrieval-augmented generation (RAG), and the Llama 3 model from Ollama to generate, categorize, validate, and answer customer questions about products. 
+I built this as a Summer Intern at Reliance Retail (JioMart), May to July 2024. In that work the system improved answer accuracy by 40%, scored against human-graded answers.
 
-## Features 💡
+## How it works
 
-- **Web Scraping**: Extracts detailed product information from various websites. 🌐
-- **Question Generation**: Uses AI to create relevant questions about products. 🤔
-- **Validation**: Ensures questions meet specific criteria before answering. ✅
-- **Answer Generation**: Provides accurate and context-specific answers using the Ollama Llama 3 model. 🦙📚
-- **Data Handling**: Manages data efficiently with Pandas and MySQL. 💾
+```mermaid
+flowchart LR
+    X["Excel file<br/>product URLs"] --> G["1. Question generation<br/>GPT-3.5 Turbo writes one test question<br/>per URL in 1 of 10 categories"]
+    G --> DB[("MySQL table<br/>mytable")]
+    DB --> S["2. Scrape the product page<br/>requests + BeautifulSoup"]
+    W["Live product page"] --> S
+    S --> V{"3. Screen the question<br/>Llama 3 via Ollama<br/>5 rejection rules"}
+    V -- "rejected, with reason" --> DB
+    V -- "approved" --> A["4. Answer from the page only<br/>Llama 3 via Ollama, temperature 0"]
+    A -- "answer" --> DB
+    DB --> J["5. Export the table to JSON"]
 
-## How It Works 🛠️
+    subgraph local ["Runs on one machine: Python script, Ollama server, MySQL"]
+        G
+        DB
+        S
+        V
+        A
+        J
+    end
+```
 
-1. **Data Collection** 📥:
-   - The system starts by reading URLs from an Excel file.
-   - For each URL, it uses BeautifulSoup to scrape detailed product information such as title, features, key features, description, product information, and specifications.
+1. **Question generation.** For each URL in the input Excel file, GPT-3.5 Turbo writes one question of a randomly assigned category, spread evenly across 10 categories: valid product questions, foul language, seller questions, irrelevant, illegal content, personal identity, non-English script, miscellaneous, prohibited content and questions designed to make a model hallucinate. These are synthetic test inputs so the screening step meets every kind of question. The model sees the URL and the category, not the page.
+2. **Scraping (the retrieval step).** The script fetches the live product page and extracts title, features, key features, description, product information and the specifications table.
+3. **Screening.** Llama 3 checks the question against five rules: foul language, prohibited or illegal content, personal identity details, non-English script (including Hinglish), and seller, delivery, warranty or other non-product topics. A rejected question is stored with its reason.
+4. **Answering.** For approved questions, Llama 3 answers politely and concisely from the scraped context only. If the question turns out to be out of context, it returns a fixed sentence instead of guessing.
+5. **Output.** URL, question, category, status, rejection reason and answer are stored in MySQL, and the whole table is exported to JSON. The generated questions are also written back to Excel.
 
-2. **Question Generation** 🤔:
-   - The project uses the OpenAI GPT-3.5 model to generate relevant questions based on the product information.
-   - Questions are categorized into predefined categories to ensure a diverse set of inquiries.
+## Tech stack
 
-3. **Question Validation** ✅:
-   - The generated questions are checked against a set of criteria to identify any issues such as foul language, prohibited content, personal identity information, non-English script, and seller-related info.
-   - If a question meets any rejection criteria, it is marked as rejected with the reason specified.
+| Part | Tool |
+|---|---|
+| Language | Python |
+| Question generation | OpenAI GPT-3.5 Turbo through LangChain (`langchain-openai`) |
+| Screening and answers | Llama 3 on Ollama through LangChain (`langchain-ollama`) |
+| Scraping | requests, BeautifulSoup |
+| Storage | MySQL (`mysql-connector-python`), pandas, Excel, JSON |
 
-4. **Answer Generation** 🦙📚:
-   - For valid questions, the system uses the Ollama Llama 3 model to generate precise and contextually accurate answers based on the scraped product information.
-   - The answer is then stored along with the question in the MySQL database.
+## Run it
 
-5. **Data Storage** 💾:
-   - All processed data, including URLs, questions, categories, validation statuses, rejection reasons, and answers, are stored in a MySQL database.
-   - The final results are exported to an updated Excel file and a JSON file for easy access and further analysis.
+1. Install the packages:
 
-## Technologies Used 🛠️
+   ```bash
+   pip install pandas openpyxl requests beautifulsoup4 mysql-connector-python langchain-core langchain-openai langchain-ollama
+   ```
 
-- **Python**: For scripting and automation.
-- **Pandas**: For data manipulation and analysis.
-- **MySQL**: For database management.
-- **BeautifulSoup**: For web scraping.
-- **LangChain**: For integrating AI models.
-- **OpenAI GPT-3.5**: For question generation.
-- **Ollama Llama 3**: For answer generation.
+2. Install [Ollama](https://ollama.com), run `ollama pull llama3`, and keep Ollama running.
+3. Create the MySQL table the script writes to:
 
-## How To Run 🧑‍💻
+   ```sql
+   CREATE TABLE mytable (
+     urls TEXT, questions TEXT, category TEXT,
+     question_status TEXT, rejection_reason TEXT, answers TEXT
+   );
+   ```
 
+4. Prepare an Excel file with two columns, `urls` and `questions` (the second can be empty).
+5. Fill in the settings at the top of `Github Final Code.py`: the OpenAI API key, `file_path` (input Excel), `output_file_path`, the five MySQL settings and the JSON path in `convert_to_json()`. `MYSQL_PORT` is blank in the committed file, so Python will not start until you set it (for example `3306`).
+6. Run `python "Github Final Code.py"`.
 
-1. **Set up MySQL database**:
-    - Create a database named `project`.
-    - Create a table `mytable` with columns `urls`, `questions`, `category`, `question_status`, `rejection_reason`, and `answers`.
+## Results and limits
 
-2. **Configure environment variables**:
-    
-    OPENAI_API_KEY='your-openai-api-key'
-   
+- **Result:** in the internship, answer accuracy improved by 40%, scored against human-graded answers. The evaluation data and the grading are not in this repository.
+- **Retrieval** is the live product page, not a vector index. That suits single-product questions and would need chunking and an index for long documents.
+- **The scraper's selectors** match JioMart product-page markup as of 2024. Other sites need new selectors.
+- **Configuration** is hard-coded at the top of the script; there is no command-line interface or `.env` loading.
 
-## Usage 📚
+## Related
 
-1. **Prepare the input file**: 
-    - Place the Excel file with URLs in the designated path ('choose a path for input file').
+[Product Q&A with GPT-3.5 Turbo](https://github.com/saisuseelmohan2003/Automated-Question-Answering-System-Using-Web-Scraping-RAG-and-GPT-3.5-Turbo) is a simpler variant that only answers, using the OpenAI API.
 
-2. **Run the main script**   
-
-3. **Check the outputs**:
-    - Updated Excel file: `choose a path for updating the input excel file`
-    - JSON file: `choose a path for output json file`
-
-
-*Happy Coding!* 👨‍💻👩‍💻
+Author: [Sai Suseel Mohan Saride](https://github.com/saisuseelmohan2003) · [Portfolio](https://saisuseelmohan2003.github.io)
