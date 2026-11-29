@@ -59,11 +59,11 @@ flowchart TB
 5. Fill in the settings at the top of `Github Final Code.py`: the OpenAI API key, `file_path` (input Excel), `output_file_path`, the five MySQL settings and the JSON path in `convert_to_json()`. `MYSQL_PORT` is blank in the committed file, so Python will not start until you set it (for example `3306`).
 6. Run `python "Github Final Code.py"`.
 
-## Results
+## Results and limits
 
 In the internship, answer accuracy improved by 40%, scored against human-graded answers. The evaluation data and the grading are not in this repository.
 
-## Known issues and limits
+### Known issues and limits
 
 - **Input size:** `categorize_questions` caps each category at `number of URLs // 10`. With more than 10 URLs that is not a multiple of 10, the cap is reached before every URL has a category and the loop never ends. Until it is changed to assign categories round-robin, use at most 10 URLs or a multiple of 10.
 - **Retrieval** is the live product page, not a vector index. That suits single-product questions and would need chunking and an index for long documents.
